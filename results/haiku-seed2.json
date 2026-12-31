@@ -1,0 +1,140 @@
+{
+ "model": "claude-haiku-5-5",
+ "seed": 2,
+ "sizes": [
+  80,
+  50,
+  32,
+  21,
+  16,
+  13,
+  10,
+  8,
+  6,
+  5,
+  4,
+  3
+ ],
+ "hits": [
+  24,
+  24,
+  20,
+  21,
+  22,
+  17,
+  19,
+  14,
+  9,
+  9,
+  10,
+  9
+ ],
+ "total": [
+  24,
+  24,
+  24,
+  24,
+  24,
+  24,
+  24,
+  24,
+  24,
+  24,
+  24,
+  24
+ ],
+ "smallest_ring": 10,
+ "eyesight": 0.248,
+ "charts": [
+  {
+   "right": [
+    "DDDDRLUD",
+    "DDDLRUDL",
+    "ULDRRRLU",
+    "LLUDRUDU",
+    "DURLUDDU",
+    "DRDDUDLU",
+    "ULLLURLR",
+    "LURLULDU",
+    "DLUDUDUL",
+    "LDDRRLLL",
+    "UDRRLRUL",
+    "DLDDRDRR"
+   ],
+   "said": [
+    "DDDDRLUD",
+    "DDDLRUDL",
+    "ULURRRLU",
+    "LLUDRUDU",
+    "DURLUDDU",
+    "DRUDUDLU",
+    "ULLLDRLR",
+    "LRRLDRDR",
+    "DRRDDRDR",
+    "LRRRRRRR",
+    "LURLLRRR",
+    "DDRDRRLR"
+   ]
+  },
+  {
+   "right": [
+    "RDUUURLD",
+    "RUUURUDL",
+    "UDUURDRU",
+    "RRRUDLRR",
+    "RLRDRURR",
+    "DLLDLRUU",
+    "UDRULLUL",
+    "ULRDLDLL",
+    "LDURRDRL",
+    "DURRURRR",
+    "DRURRRRU",
+    "LRURDULU"
+   ],
+   "said": [
+    "RDUUURLD",
+    "RUUURUDL",
+    "UDUURDRU",
+    "RRRUDLRR",
+    "RLRDRURR",
+    "DLLDLRUL",
+    "DDRDLLDL",
+    "DLRDLDLL",
+    "LDRRLDRL",
+    "DDRRRDRR",
+    "DRRRLDRR",
+    "DDDRLRDD"
+   ]
+  },
+  {
+   "right": [
+    "RLULUDUU",
+    "DLRUDLLR",
+    "RDUDDUDD",
+    "RLLLRUDU",
+    "LDUDRDRL",
+    "DDLLLDLL",
+    "UDUDDDRD",
+    "LDULLRUR",
+    "DUULURRR",
+    "LUULLLUL",
+    "DURRRUUU",
+    "RUULLRUR"
+   ],
+   "said": [
+    "RLULUDUU",
+    "DLRUDLLR",
+    "RDRUDUUD",
+    "RRRRRUDU",
+    "RDUDRDRR",
+    "DDRRRDRR",
+    "UDUDDDRL",
+    "RLURLLUL",
+    "DDDRLLDL",
+    "UDRLDUDU",
+    "DRDRLUDR",
+    "RURDLUDR"
+   ]
+  }
+ ]
+}
