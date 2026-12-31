@@ -5,17 +5,18 @@
   python3 eyechart.py --codex                   Codex CLI (uses your login; add a model name if you like)
   python3 eyechart.py --url http://localhost:11434/v1 --model NAME      any OpenAI-compatible server with a model
                                                 that reads images; the key, if it needs one, is read from OPENAI_API_KEY
-  python3 eyechart.py --me                      test yourself: writes chart.png and asks you
+  python3 eyechart.py --me                      test yourself: writes eyechart-me.png and asks you
 
   --charts 1    use 1 chart instead of 3: faster, but less steady. Each chart is one request
   --seed 7      the same charts again
   --keep DIR    also save the charts and the answers there
   --json FILE   save the result
 """
-import base64, json, math, os, random, re, shutil, struct, subprocess, sys, tempfile, urllib.error, urllib.request, zlib
+import base64, http.client, json, math, os, random, re, shutil, struct, subprocess, sys, tempfile, urllib.error, urllib.request, zlib
 SIZES = [80, 50, 32, 21, 16, 13, 10, 8, 6, 5, 4, 3]  # width of the ring in pixels; the gap is a fifth of it
 SIDE, COLS, LIMIT = 1024, 8, 600
 ROWS = 'ABCDEFGHIJKL'
+MINE = 'eyechart-me.png'
 WAYS = dict(R=0, U=90, L=180, D=270)
 # If the picture were 30 cm wide and you looked at it from 50 cm, one pixel would be this many minutes of arc.
 ARC = math.degrees(math.atan(0.30 / SIDE / 0.50)) * 60
@@ -65,7 +66,7 @@ def cli(cmd, text, env={}):
     with tempfile.TemporaryDirectory(prefix='eyechart-') as d:
         try: p = subprocess.run([exe] + cmd[1:], input=text, cwd=d, env=dict(os.environ, **env), stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding='utf-8', errors='replace', timeout=LIMIT)
         except subprocess.TimeoutExpired: raise ValueError(f'no answer after {LIMIT} seconds')
-    if p.returncode: raise ValueError(((p.stderr or p.stdout).strip().split('\n') or ['failed'])[-1][:300])
+    if p.returncode: raise ValueError(((p.stderr or p.stdout).strip().split('\n') or ['failed'])[-1])
     return p.stdout, p.stderr
 
 def ask(o, pic, path):
@@ -78,7 +79,7 @@ def ask(o, pic, path):
             try: j = json.loads(l)
             except ValueError: continue
             if isinstance(j, dict) and j.get('type') == 'result':
-                if j.get('is_error'): raise ValueError(str(j.get('result'))[:300])
+                if j.get('is_error'): raise ValueError(str(j.get('result')))
                 used = list(j.get('modelUsage') or {}); return str(j.get('result') or ''), ', '.join([u for u in used if o['model'] in u] or used) or o['model']
         raise ValueError('Claude Code gave no result')
     if o['kind'] == 'codex':
@@ -89,20 +90,29 @@ def ask(o, pic, path):
     body = dict(model=o['model'], messages=[dict(role='user', content=[dict(type='image_url', image_url=dict(url='data:image/png;base64,' + b64)), dict(type='text', text=ASK)])])
     try:
         with urllib.request.urlopen(urllib.request.Request(o['url'].rstrip('/') + '/chat/completions', json.dumps(body).encode(), head), timeout=LIMIT) as r: return str(json.loads(r.read())['choices'][0]['message']['content'] or ''), o['model']
-    except urllib.error.HTTPError as e: raise ValueError(f'HTTP {e.code} ' + e.read(300).decode('utf-8', 'replace'))
-    except (KeyError, IndexError, TypeError): raise ValueError('the server sent an answer without a message')
+    except urllib.error.HTTPError as e: raise ValueError(f'HTTP {e.code} ' + e.read(20000).decode('utf-8', 'replace'))
+    except http.client.HTTPException as e: raise ValueError(f'{type(e).__name__} {e}')
+    except json.JSONDecodeError: raise ValueError('the server did not send JSON. Does the URL end with /v1?')
+    except (KeyError, IndexError, TypeError, AttributeError): raise ValueError('the server sent an answer without a message')
+
+def ways(t):
+    """The 8 directions in a piece of text, or None. A ? is an answer too, a wrong one."""
+    t = re.sub(r'\([^()]{2,}\)', ' ', t.upper()).translate(str.maketrans('→←↑↓？', 'RLUD?'))
+    w = re.findall(r'\b(?:RIGHT|LEFT|UP|TOP|DOWN|BOTTOM|[RLUD])\b|\?', t)
+    if len(w) != COLS and not re.search(r'[^RLUD?\W\d_]', t): w = re.findall('[RLUD?]', t)
+    return [dict(TOP='U', BOTTOM='D').get(x, x[0]) for x in w] if len(w) == COLS else None
 
 def read(answer):
-    """{row: directions}. A row without exactly 8 directions does not count as read."""
-    got = {}
-    for l in re.sub(r'<think>.*?</think>', '', answer, flags=re.S).split('</think>')[-1].split('\n'):
-        m = re.match(r'[\W_]*(?:ROW )?([A-L])[\W_]+(.*)$', l.strip().upper())
-        if m:
-            w = re.findall(r'\b(RIGHT|LEFT|UP|TOP|DOWN|BOTTOM|[RLUD])\b', m[2]) or re.findall('[RLUD]', m[2])
-            w = [dict(TOP='U', BOTTOM='D').get(x, x[0]) for x in w]
-            if len(w) == COLS: got[ROWS.index(m[1])] = w
-    if not got: raise ValueError('the answer has no line like "A: R L U D R L U D"')
-    return got
+    """[directions of row A, of row B, ...]. An answer without all the rows is an error, not a bad eye."""
+    t = re.sub(r'<think>.*?</think>', '', answer, flags=re.S).split('</think>')[-1]
+    row = f'[A-{ROWS[len(SIZES) - 1]}]'  # "A:" anywhere, "A)" or "| A |" only at the start of a line, because R L U D. can end one
+    m = list(re.finditer(rf'(?<![A-Z])({row})["*_`]*\s*[:=]|^[\W\d]*(?:ROW\s+|LINE\s+)?({row})["*_`]*\s*[.)|-]', t, re.M | re.I)); got = {}
+    for i, x in enumerate(m):
+        w = ways(t[x.end():m[i + 1].start() if i + 1 < len(m) else len(t)].split('\n\n')[0])
+        if w: got[ROWS.index((x[1] or x[2]).upper())] = w
+    gone = [ROWS[r] for r in range(len(SIZES)) if r not in got]
+    if gone: raise ValueError('the answer does not have 8 directions for row ' + ', '.join(gone))
+    return [got[r] for r in range(len(SIZES))]
 
 def result(hits, total):
     """Index of the smallest row that it reads: 5 of 8 or more right, with at most one miss above it. Guessing gives 2 of 8."""
@@ -114,8 +124,9 @@ def result(hits, total):
     return best
 
 def report(name, hits, total):
+    if total[0] == COLS: print('\n1 chart only: this is a rough result.')
     print(f'\n{name}\n')
-    for i, (h, t) in enumerate(zip(hits, total)): print(f"  {ROWS[i]}  {SIZES[i]:3} px  {'#' * round(h / t * 20):20}  {h}/{t}" + ('' if h / t >= .625 else '   cannot read'))
+    for i, (h, t) in enumerate(zip(hits, total)): print(f"  {ROWS[i]}  {SIZES[i]:3} px  {'#' * round(h / t * 20):20}  {h}/{t}" + ('' if h / t >= .625 else '   below the line'))
     b = result(hits, total)
     if b is None: print('\n--- the eye test ---\n' + f'{name} cannot read the biggest rings.'); return None, None
     v = 1 / (SIZES[b] / 5 * ARC); lab = f"{v:.2f}" + (' or better' if b == len(SIZES) - 1 else '')
@@ -139,28 +150,35 @@ def main(a):
             else: raise ValueError
         if not o['kind'] or o['kind'] == 'url' and not o['model'] or not 1 <= n <= 50: raise ValueError
     except (IndexError, ValueError): print(__doc__.strip()); return 2
+    try:
+        if keep: os.makedirs(keep, exist_ok=True)
+        if out and (os.path.isdir(out) or not os.path.isdir(os.path.dirname(os.path.abspath(out)))): raise OSError(f'cannot save to {out}')
+        if o['kind'] == 'me' and os.path.exists(MINE): raise OSError(f'{MINE} is already here. Move it or delete it first')
+    except OSError as e: print(e, file=sys.stderr); return 2
     seed = random.randrange(10 ** 9) if seed is None else seed; hits, total, runs, name = [0] * len(SIZES), [0] * len(SIZES), [], o['model'] or o['kind']
     with tempfile.TemporaryDirectory(prefix='eyechart-') as tmp:
         for i in range(n):
-            pic, right = chart(random.Random(f'{seed}/{i}')); path = 'chart.png' if o['kind'] == 'me' else os.path.join(tmp, 'chart.png'); answer = ''
+            pic, right = chart(random.Random(f'{seed}/{i}')); path = MINE if o['kind'] == 'me' else os.path.join(tmp, 'chart.png'); answer = ''
             try:
                 with open(path, 'wb') as f: f.write(pic)
                 if o['kind'] == 'me':
-                    print('Open chart.png at its full size. For each row, type 8 letters: R L U D. Press Enter alone to stop.'); name = 'you'
-                    for r in ROWS:
-                        l = input(f'{r}: ').strip()
-                        if not l: break
-                        answer += f'{r}: {l}\n'
+                    print(f'Open {MINE} at its full size. For each row, type 8 letters: R L U D, or ? if you cannot see it.'); name = 'you'
+                    for row in ROWS[:len(SIZES)]:
+                        while True:
+                            l = input(f'{row}: ')
+                            if ways(l): break
+                            print('8 letters, please.')
+                        answer += f'{row}: {l}\n'
                 else: answer, name = ask(o, pic, path)
                 got = read(answer)
+            except (EOFError, KeyboardInterrupt): print('\nstopped', file=sys.stderr); break
             except (OSError, ValueError) as e:
-                print(hide(f'chart {i + 1} failed: {e}') + (f'\n{hide(answer)[:500]}' if answer else ''), file=sys.stderr); continue
+                print(hide(f'chart {i + 1} failed: {e}')[:400] + (f'\n{hide(answer)[:500]}' if answer else ''), file=sys.stderr); continue
             if keep:
-                os.makedirs(keep, exist_ok=True)
                 with open(os.path.join(keep, f'chart-{i + 1}.png'), 'wb') as f: f.write(pic)
                 with open(os.path.join(keep, f'answer-{i + 1}.txt'), 'w', encoding='utf-8') as f: f.write(hide(answer))
-            for r in range(len(SIZES)): total[r] += COLS; hits[r] += sum(x == y for x, y in zip(got.get(r, []), right[r]))
-            runs.append(dict(right=[''.join(x) for x in right], said=[''.join(got.get(r, [])) for r in range(len(SIZES))]))
+            for r in range(len(SIZES)): total[r] += COLS; hits[r] += sum(x == y for x, y in zip(got[r], right[r]))
+            runs.append(dict(right=[''.join(x) for x in right], said=[''.join(x) for x in got]))
     if not runs: return 1
     ring, sight = report(name, hits, total)
     if out:

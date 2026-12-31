@@ -37,10 +37,13 @@ for seed in range(3):
             assert got == key[r][c], (seed, r, c, got, key[r][c])
 assert e.chart(random.Random('a')) == e.chart(random.Random('a')) and e.chart(random.Random('a'))[1] != e.chart(random.Random('b'))[1]
 
-# 2. reading answers
-good = 'R L U D R L U D'; w = good.split()
-for t in [f'A: {good}', f'**A:** {good}', f'- Row A: {good}', f'A: {good.replace(" ", ", ")}', 'A: RLUDRLUD', 'a) right left up down right left top bottom', f'<think>A: {"U " * 8}</think>\nA: {good}', f'Here is the chart.\nA: {good}\nB: R L']: assert e.read(t) == {0: w}, (t, e.read(t))
-for t in ['', 'I cannot see the picture.', 'A: R L U', 'A: ' + 'R ' * 9]:
+# 2. reading answers. Every way of writing row A is put in front of the other rows
+good = 'R L U D R L U D'; w = good.split(); rest = '\n'.join(f'{x}: {good}' for x in e.ROWS[1:N]); every = 'A: ' + good + '\n' + rest
+for t in [f'A: {good}', f'**A:** {good}', f'- Row A: {good}', f'Line A: {good}', f'1. A: {good}', f'A: {good.replace(" ", ", ")}', 'A: RLUDRLUD', f'A: {good}.', 'A: RLUDRLUD (largest)', f'A: {good} (left half is clear)',
+          'A:\n' + good, 'A: → ← ↑ ↓ → ← ↑ ↓', 'a) right left up down right left top bottom', f'"A": "{good}",', f'| A | {good.replace(" ", " | ")} |', f'<think>A: {"U " * 8}</think>\nA: {good}', f'Here is the chart.\n\nA: {good}']: assert e.read(t + '\n' + rest) == [w] * N, t
+assert e.read(every.replace('\n', ' ')) == [w] * N and e.read(json.dumps({x: w for x in e.ROWS[:N]})) == [w] * N and e.read(every + '\n\nThe last rows were very hard to read.') == [w] * N
+assert e.read(every.replace(good, 'R L ? D R L U D', 1))[0] == list('RL?DRLUD')
+for t in ['', 'I cannot see the picture.', f'I cannot see it. The format would be:\nA: {good}', every[:120], every.replace(f'K: {good}', 'K: unclear, rings too small to tell'), every.replace(good, 'R L U', 1), every.replace(good, 'R ' * 9, 1)]:
     try: e.read(t); raise SystemExit(f'read {t!r}')
     except ValueError: pass
 
@@ -56,7 +59,7 @@ class S(http.server.BaseHTTPRequestHandler):
         b = json.loads(s.rfile.read(int(s.headers['Content-Length']))); pic = base64.b64decode(b['messages'][0]['content'][0]['image_url']['url'].split(',')[1]); p2, key = e.chart(random.Random(f'5/{S.i}')); S.i += 1
         assert pic == p2 and s.headers['Authorization'] == 'Bearer sk-secret123456'
         t = '\n'.join(e.ROWS[r] + ': ' + ' '.join(key[r] if r < S.good else ['R'] * 8) for r in range(N))
-        code = 200 if S.mode == 'ok' else 401; out = json.dumps(dict(choices=[dict(message=dict(content=t))])) if code == 200 else 'bad key sk-secret123456'
+        code = 200 if S.mode == 'ok' else 401; out = json.dumps(dict(choices=[dict(message=dict(content=t))])) if code == 200 else 'x' * 380 + ' bad key sk-secret123456'
         s.send_response(code); s.end_headers(); s.wfile.write(out.encode())
     def log_message(s, *a): pass
 srv = http.server.HTTPServer(('127.0.0.1', 0), S); threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -66,7 +69,11 @@ with tempfile.TemporaryDirectory() as tmp:
     p = run(*U, '--json', 'r.json', '--keep', 'k'); assert p.returncode == 0, p.stderr
     j = json.load(open(os.path.join(tmp, 'r.json'))); assert j['smallest_ring'] == e.SIZES[5] and j['hits'][:6] == [16] * 6 and 'eyesight 0.19' in p.stdout, p.stdout
     assert sorted(os.listdir(os.path.join(tmp, 'k'))) == ['answer-1.txt', 'answer-2.txt', 'chart-1.png', 'chart-2.png']
-    S.mode, S.i = 'bad', 0; p = run(*U); assert p.returncode == 1 and '401' in p.stderr and 'secret' not in p.stdout + p.stderr, p.stderr
-    key = e.chart(random.Random('5/0'))[1]; p = run('--me', '--seed', '5', '--charts', '1', inp='\n'.join(''.join(k) for k in key[:4]) + '\n\n'); assert f'ring of {e.SIZES[3]} pixels' in p.stdout, p.stdout + p.stderr
+    S.mode, S.i = 'bad', 0; p = run(*U); assert p.returncode == 1 and '401' in p.stderr and 'secret' not in p.stdout + p.stderr and 'k-s' not in p.stderr, p.stderr
+    key = e.chart(random.Random('5/0'))[1]; p = run('--me', '--seed', '5', '--charts', '1', inp='RRR\n' + '\n'.join(''.join(k) if r < 4 else '?' * 8 for r, k in enumerate(key)) + '\n'); assert f'ring of {e.SIZES[3]} pixels' in p.stdout and '8 letters, please' in p.stdout, p.stdout + p.stderr
+    p = run('--me'); assert p.returncode == 2 and 'already here' in p.stderr
+    os.remove(os.path.join(tmp, e.MINE)); p = run('--me'); assert p.returncode == 1 and 'stopped' in p.stderr and 'Traceback' not in p.stderr, p.stderr
+    n = S.i; assert run(*U, '--json', 'no/such/r.json').returncode == 2 and run(*U, '--keep', 'r.json').returncode == 2 and S.i == n  # before any request
+    for u in ['http://localhost:abc/v1', 'http://local host/v1', 'nothing']: p = run('--url', u, '--model', 'x', '--charts', '1'); assert p.returncode == 1 and 'Traceback' not in p.stderr, p.stderr
     assert run().returncode == 2 and run('--url', 'x').returncode == 2 and run('--claude').returncode == 2
 print('ok')

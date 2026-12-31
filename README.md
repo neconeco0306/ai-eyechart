@@ -14,7 +14,7 @@ It can read a ring of 5 pixels in a picture of 1024 x 1024.
 
 ## Try it with your AI
 
-One Python file, nothing to install. Python 3.9 or later.
+One Python file, nothing to install. Python 3.9 or later. (On Windows: `curl.exe` and `py`.)
 
 ```
 curl -O https://raw.githubusercontent.com/neconeco0306/ai-eyechart/main/eyechart.py
@@ -47,13 +47,15 @@ Right answers out of 48, from 6 charts in two separate tests (December 2026):
 | 4 px | 16 | 28 |
 | 3 px | 13 | 14 |
 
-Guessing gives 12. Bold is the smallest ring that counts as read. Both tests gave the same result for each model. Haiku gave an answer for every ring, also for those that it could not see, and did not say so. (The prompt asks it to guess.)
+Guessing gives 12. Bold is the smallest ring that counts as read. Both tests gave the same result for each model. Both models gave an answer for every ring, because the prompt asks them to guess.
 
-What this means for you: if you give a screenshot to an AI, small details can be too small for it, and it may answer anyway. Zoom in or crop first.
+What this means for you: if you give a screenshot to an AI, small details can be too small for it. Zoom in or crop first.
 
 ## How it counts
 
-- A row counts as read when at least 5 of 8 answers are right (15 of 24 with 3 charts). One failed row above it is allowed.
+- A row counts as read when at least 5 of 8 answers are right (15 of 24 with 3 charts). One failed row above it is allowed. A model that only guesses passes some row in about 5% of tests with 1 chart, and in 0.03% with 3 charts.
+- Another test can give one row more or less. Haiku at 8 px is close to the line: it is better than guessing, but it did not pass.
+- An answer without all 12 rows is an error, not a bad eye.
 - The gap is a fifth of the ring, as in the real test (the Landolt C).
 - The eyesight number imagines the picture 30 cm wide, seen from 50 cm. An AI has no distance to the screen, so **the number is for fun. The pixels are the real result.**
 - Services make big pictures smaller before the model sees them, and some do it at 1024 pixels too. The test measures the service and the model together.
@@ -62,8 +64,10 @@ What this means for you: if you give a screenshot to an AI, small details can be
 
 Your result with another model is welcome as an issue. `--json FILE` saves everything.
 
+Related: [Orientation Reading by Production Vision-Language Models on Optotype Charts](https://arxiv.org/abs/2607.16595) (Wasif, Sandhu and Hu, 2026) tests four chat services with a different eye chart, the tumbling E.
+
 I built this with an AI assistant (Claude Code). MIT license.
 
 ---
 
-**日本語**: AIの視力検査です。切れ目のある輪をだんだん小さくして、切れ目の向きを答えさせます。Haiku 5.5 は10ピクセル、Opus 5.6 は5ピクセルの輪まで読めました。見えない輪にも答えを返すので、画面の写真を渡す時は、小さい所を拡大してからがおすすめです。視力の数字は遊びで、ピクセルの方が本当の結果です。
+**日本語**: AIの視力検査です。切れ目のある輪をだんだん小さくして、切れ目の向きを答えさせます。Haiku 5.5 は10ピクセル、Opus 5.6 は5ピクセルの輪まで読めました。画面の写真を渡す時は、小さい所を拡大してからがおすすめです。視力の数字は遊びで、ピクセルの方が本当の結果です。
