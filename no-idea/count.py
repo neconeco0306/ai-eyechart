@@ -1,4 +1,4 @@
-"""Count the results of the three studies again from the raw answers.
+"""Count the results of studies 1 to 3 (rings) again from the raw answers.
 
 python3 count.py            all tables (about half a minute, nothing to install)
 python3 count.py pictures   make the charts again from their seeds and compare them with the stored hashes
