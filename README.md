@@ -64,6 +64,8 @@ What this means for you: if you give a screenshot to an AI, small details can be
 
 Your result with another model is welcome as an issue. `--json FILE` saves everything.
 
+**New:** [When an AI says "no idea", does it really have none?](no-idea/README.md) Five tests with charts like these, 1,320 conversations.
+
 Related: [Orientation Reading by Production Vision-Language Models on Optotype Charts](https://arxiv.org/abs/2607.16595) (Wasif, Sandhu and Hu, 2026) tests four chat services with a different eye chart, the tumbling E.
 
 I built this with an AI assistant (Claude Code). MIT license.
